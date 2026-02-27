@@ -1,0 +1,15 @@
+{
+    "limit_per_run": 1000,
+    "delay_between_requests": 0.3,
+    "flush_every": 25,
+    "discovery_page_size": 100,
+    "output_files": {
+        "parts": "toyota_parts.csv",
+        "compatibility": "compatibility.csv",
+        "errors": "errors.csv"
+    },
+    "api": {
+        "lang": "ar",
+        "currency": "SAR"
+    }
+}
