@@ -54,7 +54,12 @@ DEFAULTS = {
         "lang": "ar",
         "currency": "SAR",
     },
+        "features": {
+        "scrape_parts": True,
+        "scrape_compatibility": True,
+    },
 }
+
 
 
 def load_config() -> dict:
@@ -71,12 +76,16 @@ def load_config() -> dict:
                 config["output_files"] = {**config["output_files"], **user["output_files"]}
             if "api" in user:
                 config["api"] = {**config["api"], **user["api"]}
+            if "features" in user:                                          # ← add this
+                config["features"] = {**config["features"], **user["features"]}
         except (json.JSONDecodeError, OSError):
             pass
     return config
 
 
 CFG = load_config()
+SCRAPE_PARTS: bool = CFG["features"]["scrape_parts"]
+SCRAPE_COMPATIBILITY: bool = CFG["features"]["scrape_compatibility"]
 
 # ---------------------------------------------------------------------------
 # API URLs (built from config)
@@ -574,22 +583,27 @@ def main():
         for i, pn in enumerate(new_parts, 1):
             status.update(part_number=pn, current=i, step="starting")
 
-            raw = fetch_part_info(pn, error_log, status)
-            if raw is None:
-                status.update(success=False)
-                status.stop()
-                print_result_line(pn, "—", 0, ok=False)
-                status.start()
-                if i < total:
-                    time.sleep(DELAY)
-                continue
+            # ── Part info ──────────────────────────────────────────────────
+            part_row: dict = {"name": ""}
+            if SCRAPE_PARTS:
+                raw = fetch_part_info(pn, error_log, status)
+                if raw is None:
+                    status.update(success=False)
+                    status.stop()
+                    print_result_line(pn, "—", 0, ok=False)
+                    status.start()
+                    if i < total:
+                        time.sleep(DELAY)
+                    continue
+                part_row = extract_part_row(raw)
+                part_batch.append(part_row)
 
-            part_row = extract_part_row(raw)
-            part_batch.append(part_row)
-
-            compat_raw = fetch_compatibility(pn, error_log, status)
-            compat_rows = extract_compat_rows(pn, compat_raw)
-            compat_batch.extend(compat_rows)
+            # ── Compatibility ──────────────────────────────────────────────
+            compat_raw: list[dict] = []
+            if SCRAPE_COMPATIBILITY:
+                compat_raw = fetch_compatibility(pn, error_log, status)
+                compat_rows = extract_compat_rows(pn, compat_raw)
+                compat_batch.extend(compat_rows)
 
             success_count += 1
             status.update(success=True)
@@ -598,7 +612,7 @@ def main():
             print_result_line(pn, part_row["name"] or "", len(compat_raw), ok=True)
             status.start()
 
-            if len(part_batch) >= FLUSH_EVERY:
+            if len(part_batch) >= FLUSH_EVERY or len(compat_batch) >= FLUSH_EVERY:
                 append_csv(part_batch, OUTPUT_CSV, PARTS_COLUMNS)
                 append_csv(compat_batch, COMPAT_CSV, COMPAT_COLUMNS)
                 error_log.flush(ERRORS_CSV)
@@ -609,6 +623,7 @@ def main():
 
             if i < total:
                 time.sleep(DELAY)
+
 
     except KeyboardInterrupt:
         status.stop()

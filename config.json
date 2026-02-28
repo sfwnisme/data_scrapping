@@ -1,5 +1,5 @@
 {
-    "limit_per_run": 1000,
+    "limit_per_run": 30,
     "delay_between_requests": 0.3,
     "flush_every": 25,
     "discovery_page_size": 100,
@@ -11,5 +11,9 @@
     "api": {
         "lang": "ar",
         "currency": "SAR"
+    },
+    "features": {
+        "scrape_parts": true,
+        "scrape_compatibility": false
     }
 }
